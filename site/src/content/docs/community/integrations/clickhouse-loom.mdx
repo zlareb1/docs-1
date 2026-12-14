@@ -1,0 +1,102 @@
+---
+title: ClickHouse Loom
+community: true
+description: Long-term memory store for the Strands Memory Manager, backed by a self-hosted ClickHouse Loom server
+integrationType: integration
+sidebar:
+  label: "ClickHouse Loom"
+project:
+  pypi: https://pypi.org/project/clickhouse-loom/
+  npm: https://www.npmjs.com/package/@clickhouse/loom
+  github: https://github.com/ClickHouse/loom
+  maintainer: ClickHouse
+service:
+  name: ClickHouse Loom
+  link: https://loom.clickhouse.com/
+---
+
+[ClickHouse Loom](https://github.com/ClickHouse/loom) is an open-source (Apache-2.0), self-hosted memory server that several agents can share. Its Python and TypeScript SDKs include `LoomMemoryStore`, which implements the `MemoryStore` protocol (`add` / `search`) used by the Strands Memory Manager. The Memory Manager then recalls relevant memories from Loom on fresh user turns, and facts the agent adds are stored in your Loom deployment.
+
+## Installation
+
+<Tabs>
+<Tab label="Python">
+
+```bash
+pip install clickhouse-loom strands-agents
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+Requires Node.js 22.13.0 or later.
+
+```bash
+npm install @clickhouse/loom @strands-agents/sdk
+```
+
+</Tab>
+</Tabs>
+
+You also need a running Loom server. The [installer](https://github.com/ClickHouse/loom#try-it) starts one locally with Docker, with a dashboard at `http://localhost:7777/`.
+
+## Usage
+
+<Tabs>
+<Tab label="Python">
+
+```python
+from loom import Agent
+from loom.integrations.strands import LoomMemoryStore
+from strands import Agent as StrandsAgent
+from strands.memory import MemoryManager
+
+async with Agent(org="acme", namespace="support", agent="assistant") as loom_agent:
+    store = LoomMemoryStore(loom_agent, tags=["customer"])
+    agent = StrandsAgent(
+        model=model,
+        memory_manager=MemoryManager(stores=[store], add_tool_config=True),
+    )
+    await agent.invoke_async("Which seat should I pick for my trip?")
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```typescript
+import { Datapack } from "@clickhouse/loom";
+import { LoomMemoryStore } from "@clickhouse/loom/integrations/strands";
+import { Agent as StrandsAgent, MemoryManager } from "@strands-agents/sdk";
+
+const loomAgent = new Datapack("acme", "support", { baseUrl, apiKey }).agent("assistant");
+const store = new LoomMemoryStore(loomAgent, { tags: ["customer"] });
+const agent = new StrandsAgent({
+  model,
+  memoryManager: new MemoryManager({ stores: [store], addToolConfig: true }),
+});
+await agent.invoke("Which seat should I pick for my trip?");
+```
+
+</Tab>
+</Tabs>
+
+`add` stores a fact under a content-addressed key, so the same fact added twice is one memory. `search` is limited to the store's tags and memory type. When Loom finds nothing above its relevance floor, the store returns no results, so the Memory Manager injects no context rather than a weak match.
+
+## Configuration
+
+| Option (Python / TypeScript) | Default | Effect |
+|---|---|---|
+| `memory_type` / `memoryType` | `semantic` | Memory type for every write and search |
+| `tags` | none | Stamped on every write; searches require them |
+| `max_search_results` / `maxSearchResults` | 3 | Results per search when the caller does not say |
+| `honour_abstain` / `honourAbstain` | `true` | Leave out hits below Loom's floor; return nothing when Loom abstains |
+| `key_prefix` / `keyPrefix` | `strands` | Key prefix |
+
+The Loom agent's organization, namespace and agent name decide where memories are stored. For a shared, authenticated deployment, pass its URL and a token scoped to the namespace.
+
+## References
+
+- [ClickHouse Loom on GitHub](https://github.com/ClickHouse/loom)
+- [Strands integration docs](https://loom.clickhouse.com/docs/features/integrations/frameworks#strands-agents)
+- [clickhouse-loom on PyPI](https://pypi.org/project/clickhouse-loom/)
+- [@clickhouse/loom on npm](https://www.npmjs.com/package/@clickhouse/loom)

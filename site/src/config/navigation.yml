@@ -259,6 +259,7 @@ sidebar:
       - label: Integrations
         items:
           - docs/community/integrations/ag-ui
+          - docs/community/integrations/clickhouse-loom
       - label: Agent Extensions
         items:
           - docs/community/agent-extensions/strands-code-agent
